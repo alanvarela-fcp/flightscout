@@ -24,3 +24,10 @@ def test_scraper_politeness_defaults() -> None:
     assert s.request_max_delay_seconds == 6.0
     assert s.fbref_request_delay_seconds == 7.0
     assert "FlightScout" in s.scraper_user_agent
+
+
+def test_fbref_settings_defaults() -> None:
+    s = Settings(_env_file=None)
+    assert s.fbref_base_url == "https://fbref.com"
+    assert s.chrome_headless is True
+    assert s.chrome_binary_path is None

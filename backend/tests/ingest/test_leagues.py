@@ -41,3 +41,18 @@ def test_every_league_has_season_months() -> None:
     for lg in LEAGUES:
         assert 1 <= lg.season_start_month <= 12
         assert 1 <= lg.season_end_month <= 12
+
+
+def test_fbref_comp_ids_and_url_names() -> None:
+    assert get_league("ENG-Premier League").fbref_comp_id == 9
+    assert get_league("ENG-Premier League").fbref_url_name == "Premier-League"
+    assert get_league("GER-Bundesliga").fbref_comp_id == 20
+    assert get_league("GER-Bundesliga").fbref_url_name == "Bundesliga"  # not "Fußball-Bundesliga"
+    assert get_league("POR-Primeira Liga").fbref_comp_id == 32
+    assert get_league("POL-Ekstraklasa").fbref_url_name == "Ekstraklasa"
+
+
+def test_every_league_has_positive_comp_id_and_hyphenated_url_name() -> None:
+    for lg in LEAGUES:
+        assert lg.fbref_comp_id > 0
+        assert " " not in lg.fbref_url_name
