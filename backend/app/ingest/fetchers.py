@@ -3,7 +3,7 @@
 import random
 import time
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Protocol
 
 import httpx
@@ -15,7 +15,7 @@ _TRANSIENT_STATUS = {429, 500, 502, 503, 504}
 
 
 def _default_now() -> str:
-    return datetime.now(datetime.UTC).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 class Fetcher(Protocol):

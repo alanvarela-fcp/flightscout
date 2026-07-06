@@ -85,3 +85,27 @@ def test_raises_after_exhausting_retries(tmp_path) -> None:
     f = _fetcher(tmp_path, handler, [])
     with pytest.raises(RuntimeError):
         f.fetch("https://tm/x")
+
+
+def test_default_now_produces_iso_timestamp(tmp_path) -> None:
+    from datetime import datetime
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"OK")
+
+    from app.ingest.cache import RawCache
+    from app.ingest.fetchers import RequestsFetcher
+
+    f = RequestsFetcher(
+        cache=RawCache(tmp_path),
+        source="transfermarkt",
+        user_agent="FlightScout/test",
+        min_delay=0.0,
+        max_delay=0.0,
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+        sleep=lambda s: None,
+        # now is intentionally NOT injected: exercises _default_now
+    )
+    got = f.fetch("https://tm/now-path")
+    # must be a valid ISO 8601 timestamp, not a crash
+    datetime.fromisoformat(got.fetched_at)
