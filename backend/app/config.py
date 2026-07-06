@@ -18,6 +18,13 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://flightscout:flightscout@localhost:5432/flightscout"
     gemini_api_key: str | None = None
+    cache_dir: Path = REPO_ROOT / "data" / "cache"
+    scraper_user_agent: str = (
+        "FlightScout/0.1 (personal research project; contact via github)"
+    )
+    request_min_delay_seconds: float = 3.0
+    request_max_delay_seconds: float = 6.0
+    fbref_request_delay_seconds: float = 7.0
 
     @field_validator("gemini_api_key", mode="before")
     @classmethod

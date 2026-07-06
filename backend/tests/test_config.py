@@ -11,3 +11,16 @@ def test_default_database_url_points_to_local_flightscout_db() -> None:
 def test_gemini_key_is_optional_and_blank_means_none() -> None:
     s = Settings(_env_file=None, gemini_api_key="")
     assert s.gemini_api_key is None
+
+
+def test_cache_dir_defaults_under_repo_data() -> None:
+    s = Settings(_env_file=None)
+    assert s.cache_dir.parts[-2:] == ("data", "cache")
+
+
+def test_scraper_politeness_defaults() -> None:
+    s = Settings(_env_file=None)
+    assert s.request_min_delay_seconds == 3.0
+    assert s.request_max_delay_seconds == 6.0
+    assert s.fbref_request_delay_seconds == 7.0
+    assert "FlightScout" in s.scraper_user_agent

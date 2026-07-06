@@ -13,6 +13,9 @@ htmlcov/
 node_modules/
 dist/
 
+# Scraper cache / data (Phase 1+)
+data/
+
 # OS / editor
 .DS_Store
 Thumbs.db
