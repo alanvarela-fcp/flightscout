@@ -1,0 +1,70 @@
+"""Polite HTTP transport. Read-through the raw cache; delay + retry only on real hits."""
+
+import random
+import time
+from collections.abc import Callable
+from datetime import datetime
+from typing import Protocol
+
+import httpx
+
+from app.ingest.cache import CachedResponse, RawCache
+
+_MAX_ATTEMPTS = 3
+_TRANSIENT_STATUS = {429, 500, 502, 503, 504}
+
+
+def _default_now() -> str:
+    return datetime.now(datetime.UTC).isoformat()
+
+
+class Fetcher(Protocol):
+    def fetch(self, url: str) -> CachedResponse: ...
+
+
+class RequestsFetcher:
+    def __init__(
+        self,
+        cache: RawCache,
+        source: str,
+        user_agent: str,
+        min_delay: float,
+        max_delay: float,
+        client: httpx.Client | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+        now: Callable[[], str] = _default_now,
+        rng: Callable[[], float] = random.random,
+    ) -> None:
+        self._cache = cache
+        self._source = source
+        self._min_delay = min_delay
+        self._max_delay = max_delay
+        self._client = client or httpx.Client(headers={"User-Agent": user_agent})
+        if client is not None:
+            client.headers["User-Agent"] = user_agent
+        self._sleep = sleep
+        self._now = now
+        self._rng = rng
+
+    def fetch(self, url: str) -> CachedResponse:
+        cached = self._cache.get(self._source, url)
+        if cached is not None:
+            return cached
+        self._sleep(self._min_delay + self._rng() * (self._max_delay - self._min_delay))
+        last_status = None
+        for _ in range(_MAX_ATTEMPTS):
+            response = self._client.get(url)
+            last_status = response.status_code
+            if last_status not in _TRANSIENT_STATUS:
+                break
+        if last_status in _TRANSIENT_STATUS:
+            raise RuntimeError(f"{self._source} fetch failed for {url}: HTTP {last_status}")
+        fetched_at = self._now()
+        self._cache.set(self._source, url, response.content, last_status, fetched_at)
+        return CachedResponse(
+            content=response.content,
+            url=url,
+            fetched_at=fetched_at,
+            status=last_status,
+            source=self._source,
+        )
