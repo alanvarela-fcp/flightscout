@@ -9,8 +9,9 @@ from alembic import context
 # access to the values within the .ini file in use.
 config = context.config
 
-from app.config import settings  # noqa: E402
+from app.config import settings  # noqa: E402, I001
 from app.models.base import Base  # noqa: E402
+import app.models  # noqa: E402,F401  (registers all models on Base.metadata)
 
 config.set_main_option("sqlalchemy.url", settings.database_url)
 
