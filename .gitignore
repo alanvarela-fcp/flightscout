@@ -14,7 +14,7 @@ node_modules/
 dist/
 
 # Scraper cache / data (Phase 1+)
-data/
+/data/
 
 # OS / editor
 .DS_Store

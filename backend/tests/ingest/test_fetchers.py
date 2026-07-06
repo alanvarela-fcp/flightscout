@@ -109,3 +109,64 @@ def test_default_now_produces_iso_timestamp(tmp_path) -> None:
     got = f.fetch("https://tm/now-path")
     # must be a valid ISO 8601 timestamp, not a crash
     datetime.fromisoformat(got.fetched_at)
+
+
+def test_created_client_follows_redirects(tmp_path) -> None:
+    # White-box: the internally-created client must follow redirects (TM redirects a lot).
+    from app.ingest.cache import RawCache
+    from app.ingest.fetchers import RequestsFetcher
+
+    f = RequestsFetcher(
+        cache=RawCache(tmp_path),
+        source="transfermarkt",
+        user_agent="FlightScout/test",
+        min_delay=0.0,
+        max_delay=0.0,
+    )
+    assert f._client.follow_redirects is True
+
+
+def test_non_success_status_raises_and_is_not_cached(tmp_path) -> None:
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url)
+        return httpx.Response(404, content=b"not found")
+
+    f = _fetcher(tmp_path, handler, [])
+    with pytest.raises(RuntimeError):
+        f.fetch("https://tm/missing")
+    # not cached: a second fetch hits the network again rather than returning a stored 404
+    with pytest.raises(RuntimeError):
+        f.fetch("https://tm/missing")
+    assert len(calls) == 2
+
+
+def test_retry_sleeps_before_each_attempt(tmp_path) -> None:
+    attempts = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            return httpx.Response(503, content=b"busy")
+        return httpx.Response(200, content=b"OK")
+
+    sleeps: list[float] = []
+    f = _fetcher(tmp_path, handler, sleeps)
+    f.fetch("https://tm/x")
+    assert len(sleeps) == 2  # politeness delay applied before BOTH attempts
+
+
+def test_transport_error_is_retried_then_succeeds(tmp_path) -> None:
+    attempts = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            raise httpx.ConnectError("boom")
+        return httpx.Response(200, content=b"OK")
+
+    f = _fetcher(tmp_path, handler, [])
+    got = f.fetch("https://tm/x")
+    assert got.status == 200
+    assert attempts["n"] == 2

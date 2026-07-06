@@ -39,7 +39,9 @@ class RequestsFetcher:
         self._source = source
         self._min_delay = min_delay
         self._max_delay = max_delay
-        self._client = client or httpx.Client(headers={"User-Agent": user_agent})
+        self._client = client or httpx.Client(
+            headers={"User-Agent": user_agent}, follow_redirects=True
+        )
         if client is not None:
             client.headers["User-Agent"] = user_agent
         self._sleep = sleep
@@ -50,15 +52,26 @@ class RequestsFetcher:
         cached = self._cache.get(self._source, url)
         if cached is not None:
             return cached
-        self._sleep(self._min_delay + self._rng() * (self._max_delay - self._min_delay))
-        last_status = None
+        last_status: int | None = None
+        response: httpx.Response | None = None
         for _ in range(_MAX_ATTEMPTS):
-            response = self._client.get(url)
+            self._sleep(self._min_delay + self._rng() * (self._max_delay - self._min_delay))
+            try:
+                response = self._client.get(url)
+            except httpx.TransportError:
+                last_status = None
+                continue
             last_status = response.status_code
             if last_status not in _TRANSIENT_STATUS:
                 break
-        if last_status in _TRANSIENT_STATUS:
-            raise RuntimeError(f"{self._source} fetch failed for {url}: HTTP {last_status}")
+        else:
+            raise RuntimeError(
+                f"{self._source} fetch failed for {url}: "
+                f"exhausted retries (last status {last_status})"
+            )
+        assert response is not None  # loop broke on a real response
+        if not (200 <= last_status < 300):
+            raise RuntimeError(f"{self._source} fetch for {url}: non-success HTTP {last_status}")
         fetched_at = self._now()
         self._cache.set(self._source, url, response.content, last_status, fetched_at)
         return CachedResponse(
