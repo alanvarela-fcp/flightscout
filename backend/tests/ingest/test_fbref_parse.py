@@ -80,3 +80,28 @@ def test_accepts_bytes() -> None:
 def test_skips_spacer_rows_without_player_cell() -> None:
     rows = parse_stat_table(SAMPLE, "standard")
     assert len(rows) == 2  # John's two squad rows; the class="thead" spacer is ignored
+
+
+# Live FBref layout (verified against real Primeira Liga 2022-23 pages): the row <th> is the
+# "ranker" column and the player cell is a <td data-stat="player" data-append-csv=...>.
+LIVE_LAYOUT = """
+<html><body>
+<table id="stats_standard"><thead>
+<tr><th data-stat="ranker" scope="col">Rk</th><th data-stat="player" scope="col">Player</th></tr>
+</thead><tbody>
+<tr><th scope="row" data-stat="ranker">1</th>
+<td class="left" data-append-csv="088ae0d1" data-stat="player" csk="Abascal Rodrigo">
+<a href="/en/players/088ae0d1/Rodrigo-Abascal">Rodrigo Abascal</a></td>
+<td data-stat="squad">Boavista</td><td data-stat="minutes">2,610</td></tr>
+</tbody></table>
+</body></html>
+"""
+
+
+def test_parses_live_layout_with_td_player_cell() -> None:
+    rows = parse_stat_table(LIVE_LAYOUT, "standard")
+    assert len(rows) == 1  # thead's scope="col" player cell has no id and is skipped
+    assert rows[0]["fbref_id"] == "088ae0d1"
+    assert rows[0]["player"] == "Rodrigo Abascal"
+    assert rows[0]["squad"] == "Boavista"
+    assert rows[0]["minutes"] == "2,610"

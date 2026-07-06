@@ -7,11 +7,11 @@ globally, then select the target table by id and read every cell by its data-sta
 from bs4 import BeautifulSoup, Tag
 
 
-def _fbref_id(player_th: Tag) -> str | None:
-    csv_id = player_th.get("data-append-csv")
+def _fbref_id(player_cell: Tag) -> str | None:
+    csv_id = player_cell.get("data-append-csv")
     if csv_id:
         return str(csv_id)
-    a = player_th.find("a")
+    a = player_cell.find("a")
     if a is not None and a.get("href"):
         href = str(a["href"])
         parts = href.split("/")
@@ -32,13 +32,15 @@ def parse_stat_table(html: str | bytes, stat_type: str) -> list[dict[str, str]]:
         return []
     result: list[dict[str, str]] = []
     for tr in table.find_all("tr"):
-        player_th = tr.find("th", attrs={"data-stat": "player"})
-        if player_th is None:
+        # Live pages put the player cell in a <td> (the row <th> is the ranker column);
+        # older/synthetic markup uses <th scope="row">. Accept either.
+        player_cell = tr.find(["th", "td"], attrs={"data-stat": "player"})
+        if player_cell is None:
             continue  # header/spacer row
-        fbref_id = _fbref_id(player_th)
-        if not fbref_id:  # also guards empty-string ids from malformed hrefs
+        fbref_id = _fbref_id(player_cell)
+        if not fbref_id:  # also guards header rows and empty-string ids from malformed hrefs
             continue
-        row: dict[str, str] = {"fbref_id": fbref_id, "player": player_th.get_text(strip=True)}
+        row: dict[str, str] = {"fbref_id": fbref_id, "player": player_cell.get_text(strip=True)}
         for td in tr.find_all("td"):
             key = td.get("data-stat")
             if key:
