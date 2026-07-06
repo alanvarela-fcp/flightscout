@@ -59,7 +59,10 @@ The backtest is worthless if future data leaks into past decisions. Non-negotiab
 
 ## Current state (updated 2026-07-06)
 
-- **Phase 0 in progress.** Repo bootstrapped at its final location; BRIEF lives at `docs/BRIEF.md`.
-- Phase 0 plan: `docs/superpowers/plans/2026-07-06-flightscout-phase-0-skeleton.md`.
+- **Phase 0 complete (2026-07-06).** Repo skeleton, Dockerized Postgres 16, Alembic
+  baseline, Makefile, README all verified (`make test`, `make lint`, `/health` db ok).
+- Known limitations: frontend not scaffolded (Phase 5); DB-dependent checks are manual
+  commands, not pytest; no GitHub remote unless Task 9 optional step was done.
+- **Next: Phase 1 — Ingestion** (present plan for approval first, per working agreement).
 
 > Keep this section updated at every phase boundary.
