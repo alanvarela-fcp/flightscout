@@ -1,0 +1,76 @@
+import pytest
+
+from app.ingest.browser import BrowserFetcher, _looks_like_challenge
+from app.ingest.cache import RawCache
+
+GOOD = "<html><body><table id='stats_standard'></table></body></html>"
+CHALLENGE = (
+    "<html><head><title>Just a moment...</title></head>"
+    "<body>Checking your browser</body></html>"
+)
+
+
+def _fetcher(tmp_path, pages, sleeps):
+    """pages: a callable url->html (a fake driver). sleeps records sleep durations."""
+    return BrowserFetcher(
+        cache=RawCache(tmp_path),
+        source="fbref",
+        delay=7.0,
+        page_fetch=pages,
+        sleep=lambda s: sleeps.append(s),
+        now=lambda: "2026-07-06T00:00:00Z",
+        max_attempts=3,
+    )
+
+
+def test_detects_cloudflare_challenge() -> None:
+    assert _looks_like_challenge(CHALLENGE) is True
+    assert _looks_like_challenge(GOOD) is False
+
+
+def test_fetch_returns_and_caches_good_page(tmp_path) -> None:
+    calls = []
+
+    def pages(url):
+        calls.append(url)
+        return GOOD
+
+    sleeps: list[float] = []
+    f = _fetcher(tmp_path, pages, sleeps)
+    got = f.fetch("https://fbref/x")
+    assert got.content == GOOD.encode("utf-8")
+    assert got.status == 200
+    assert got.source == "fbref"
+    assert len(calls) == 1
+    assert sleeps[0] == 7.0  # politeness delay before the fetch
+
+
+def test_second_fetch_is_cache_hit(tmp_path) -> None:
+    calls = []
+
+    def pages(url):
+        calls.append(url)
+        return GOOD
+
+    f = _fetcher(tmp_path, pages, [])
+    f.fetch("https://fbref/x")
+    f.fetch("https://fbref/x")
+    assert len(calls) == 1  # second served from cache, browser not called
+
+
+def test_retries_past_challenge_then_succeeds(tmp_path) -> None:
+    seq = [CHALLENGE, GOOD]
+
+    def pages(url):
+        return seq.pop(0)
+
+    got = _fetcher(tmp_path, pages, []).fetch("https://fbref/x")
+    assert got.content == GOOD.encode("utf-8")
+
+
+def test_raises_when_challenge_never_clears(tmp_path) -> None:
+    def pages(url):
+        return CHALLENGE
+
+    with pytest.raises(RuntimeError):
+        _fetcher(tmp_path, pages, []).fetch("https://fbref/x")
