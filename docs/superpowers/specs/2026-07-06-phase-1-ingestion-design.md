@@ -17,6 +17,7 @@ These were settled during brainstorming and drive the rest of the design.
 3. **Seasons 2017-18 → 2025-26**, architecture supports arbitrary cutoffs (BRIEF §3).
 4. **Unmatched-player policy:** FBref players we cannot confidently match to TM are still ingested and scorable on FBref-only features; market-context features are null and their data-completeness tier drops (A/B/C, BRIEF §6). They appear in rankings with a lower-tier badge but are **excluded from the backtest universe** (which requires a market value for the matched peer baseline). Never silently dropped; always in the review queue.
 5. **Entity-resolution thresholds (starting point, tunable):** auto-accept ≥ 0.90; 0.70–0.90 → review queue; < 0.70 → unmatched (FBref-only).
+6. **The loader ingests everything, unfiltered.** Every player FBref/TM exposes is stored — all positions, all minutes, goalkeepers included (flagged `is_goalkeeper`). Eligibility filtering (≥ 900 league minutes, outfield-only, backtest-universe selection) belongs to Phases 2/3 and never to the ingestion layer. This keeps the raw store complete and lets later phases redefine eligibility without re-scraping.
 
 ---
 
@@ -67,7 +68,7 @@ Tables created in Phase 1:
 ## 5. Data flow (one league-season)
 
 1. `pipeline` picks a (league, season) not yet completed in this snapshot (from `ingest_progress`).
-2. **FBref:** fetch each stat table (browser, cached) → parse → merge into player-season records keyed by FBref id; derive the eligible universe (outfield, minutes).
+2. **FBref:** fetch each stat table (browser, cached) → parse → merge into player-season records keyed by FBref id. The loader stores **every** player found — all positions, all minutes, goalkeepers flagged; no eligibility/minutes filtering here (that is Phase 2/3, per decision 6).
 3. **Transfermarkt:** competition → clubs → squads to enumerate players; per player, fetch profile + market-value history (httpx, cached).
 4. **Entity resolution:** match FBref ↔ TM (name + DOB + nationality + club-season overlap); auto-accept, queue, or mark unmatched.
 5. **Load:** upsert players, clubs, `player_season_stats`, `market_valuations`, and (if available) transfers/injuries — every row tagged with `snapshot_id`, `retrieved_at`, and its refers-to period.
@@ -108,7 +109,7 @@ The adapter is built for all 9 leagues and arbitrary cutoffs regardless, but the
 
 - **Stage A — prove the machine.** Ingest **Primeira Liga (Portugal), seasons 2022-23 and 2023-24**. Deliverable: DB filled for that slice + coverage report + review-queue CSV. **Gate: present both to the owner; wait for authorization.** (Portuguese players make the review queue easy for the owner to eyeball, and being non-Big-5 it already exercises the custom league config and thinner FBref coverage.)
 - **Stage B — prove a hard league.** Ingest **Ekstraklasa (Poland), seasons 2022-23 and 2023-24**. Confirm smaller leagues have usable advanced-stat availability and matching. Deliverable: coverage + review queue. **Gate: present to the owner; wait for authorization.**
-- **Stage C — full sweep.** Only after A and B are approved: all 9 leagues, 2017-18 → 2025-26 (an overnight-scale run; the per-player TM calls dominate). Final coverage report.
+- **Stage C — full sweep.** Only after A and B are approved: all 9 leagues, 2017-18 → 2025-26. At the mandated politeness (TM 3–6 s per player, and per-player TM calls dominate) this is realistically a **multi-day run**, not a single night. The season-ordering strategy — recent seasons first (fastest path to a usable backtest) vs. full history in one pass — is decided at the Stage C gate, not now. Final coverage report.
 
 ---
 
@@ -143,4 +144,4 @@ Scoring/percentiles (Phase 2), backtest (Phase 3), API/frontend (4/5), LLM (6). 
 
 ## 14. Implementation-plan note
 
-Phase 1 is large. The implementation plan will be decomposed into chained sub-plans, each with an independently testable deliverable: (1) schema + migration + cache + transport, (2) FBref adapter, (3) TM adapter, (4) entity resolution + review queue, (5) orchestration + snapshots + coverage + staged rollout. Each sub-plan is a normal spec→plan→review cycle within Phase 1.
+Phase 1 is large. The implementation plan will be decomposed into chained sub-plans, each with an independently testable deliverable: (1) schema + migration + cache + the requests transport + leagues registry + core normalizers (season-code, position group), (2) FBref adapter incl. the undetected-Chrome browser transport, (3) TM adapter, (4) entity resolution + name normalization + review queue, (5) orchestration + snapshots + coverage + staged rollout. Each sub-plan is a normal spec→plan→review cycle within Phase 1.
