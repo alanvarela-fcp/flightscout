@@ -1,4 +1,4 @@
-"""Parse a single FBref player-season stat table into {fbref_id: {data_stat: value}}.
+"""Parse a single FBref player-season stat table into a list of row dicts.
 
 FBref hides most secondary tables inside HTML comments; we strip the comment markers
 globally, then select the target table by id and read every cell by its data-stat.
@@ -21,7 +21,7 @@ def _fbref_id(player_th: Tag) -> str | None:
     return None
 
 
-def parse_stat_table(html: str | bytes, stat_type: str) -> dict[str, dict[str, str]]:
+def parse_stat_table(html: str | bytes, stat_type: str) -> list[dict[str, str]]:
     if isinstance(html, bytes):
         html = html.decode("utf-8", errors="replace")
     # Un-comment: FBref ships secondary tables inside <!-- ... -->.
@@ -29,19 +29,19 @@ def parse_stat_table(html: str | bytes, stat_type: str) -> dict[str, dict[str, s
     soup = BeautifulSoup(uncommented, "lxml")
     table = soup.find("table", id=f"stats_{stat_type}")
     if table is None:
-        return {}
-    result: dict[str, dict[str, str]] = {}
+        return []
+    result: list[dict[str, str]] = []
     for tr in table.find_all("tr"):
         player_th = tr.find("th", attrs={"data-stat": "player"})
         if player_th is None:
             continue  # header/spacer row
         fbref_id = _fbref_id(player_th)
-        if fbref_id is None:
+        if not fbref_id:  # also guards empty-string ids from malformed hrefs
             continue
-        row: dict[str, str] = {"player": player_th.get_text(strip=True)}
+        row: dict[str, str] = {"fbref_id": fbref_id, "player": player_th.get_text(strip=True)}
         for td in tr.find_all("td"):
             key = td.get("data-stat")
             if key:
                 row[str(key)] = td.get_text(strip=True)
-        result[fbref_id] = row
+        result.append(row)
     return result
