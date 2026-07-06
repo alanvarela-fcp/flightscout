@@ -21,6 +21,10 @@
 
 **Repo:** `<repo>`. Backend root: `backend/`. A healthy Postgres container exists (`make db-up`) but is not needed for this sub-plan.
 
+## AMENDMENT 2026-07-06 (controller, during execution — spec-alignment fix)
+
+Mid-season transfers: FBref lists one row per (player, squad) stint on single-league pages, and the approved spec's schema keys `player_season_stats` on `(player, league, season, team)`. The original Task 3/4 contracts collapsed multi-team rows into one (last-write-wins) — a plan bug vs the spec. **Amended contracts:** `parse_stat_table(html, stat_type) -> list[dict[str, str]]` (each row dict carries `"fbref_id"` + `"player"` + its data-stat cells; rows with an empty/missing id are skipped); `FbrefAdapter.read_player_season` groups rows across tables by `(fbref_id, squad-or-team)` and returns one `FbrefPlayerSeason` per player-team stint. Exact code lives in the execution dispatches for the Task 3 fix and Task 4; tests extended with a mid-season-transfer case.
+
 ## FBref reference facts (from recon; sources in scratchpad/recon-fbref-html.md)
 
 - Tables: `id="stats_{stat_type}"` inside `div id="div_stats_{stat_type}"`. The 9 outfield stat_types: `standard, shooting, passing, passing_types, gca, defense, possession, playing_time, misc`.
