@@ -26,10 +26,10 @@ FIXTURES = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "fbref" / 
 REQUIRED_KEYS = {
     "standard": {"minutes", "goals", "assists", "position", "team"},
     "passing": {"assisted_shots", "passes_completed", "passes_pct", "team"},
-    "gca": {"sca", "gca"},
-    "possession": {"carries", "touches", "take_ons"},
-    "defense": {"tackles", "interceptions"},
-    "misc": {"fouls", "cards_yellow", "cards_red"},
+    "gca": {"sca", "gca", "team"},
+    "possession": {"carries", "touches", "take_ons", "team"},
+    "defense": {"tackles", "interceptions", "team"},
+    "misc": {"fouls", "cards_yellow", "cards_red", "team"},
 }
 
 

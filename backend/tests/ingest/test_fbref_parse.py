@@ -77,7 +77,7 @@ def test_accepts_bytes() -> None:
     assert any(r["fbref_id"] == "aaaa1111" for r in rows)
 
 
-def test_skips_spacer_rows_without_player_cell() -> None:
+def test_skips_spacer_rows_and_keeps_both_stint_rows() -> None:
     rows = parse_stat_table(SAMPLE, "standard")
     assert len(rows) == 2  # John's two squad rows; the class="thead" spacer is ignored
 

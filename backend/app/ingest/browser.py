@@ -8,6 +8,7 @@ FBref adapter is transport-agnostic. The real browser (SeleniumBrowser) is injec
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any
 
 from app.ingest.cache import CachedResponse, RawCache
 
@@ -39,7 +40,7 @@ class SeleniumBrowser:
         self._binary_location = binary_location
         self._driver = None
 
-    def _ensure_driver(self):
+    def _ensure_driver(self) -> Any:
         if self._driver is None:
             from seleniumbase import Driver
 

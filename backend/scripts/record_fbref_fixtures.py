@@ -1,7 +1,7 @@
 """Record real FBref stat-page HTML for Primeira Liga 2022-23 into test fixtures.
 
 One-time/dev use. Needs Chrome. Politely fetches the 6 pages carrying our flagged metrics.
-Run: uv run python scripts/record_fbref_fixtures.py
+Run: uv run python -m scripts.record_fbref_fixtures
 """
 
 from pathlib import Path

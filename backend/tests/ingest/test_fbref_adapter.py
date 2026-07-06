@@ -26,6 +26,10 @@ _STANDARD = """
 <a href="/en/players/bbbb2222/Jane-Roe">Jane Roe</a></th>
 <td data-stat="position">FW</td><td data-stat="squad">Porto</td>
 <td data-stat="minutes">900</td><td data-stat="goals">9</td></tr>
+<tr><th scope="row" data-stat="player" data-append-csv="cccc3333">
+<a href="/en/players/cccc3333/No-Team">No Team</a></th>
+<td data-stat="position">DF</td>
+<td data-stat="minutes">450</td><td data-stat="goals">0</td></tr>
 </tbody></table>
 """
 _PASSING = """
@@ -121,4 +125,12 @@ def test_player_absent_from_advanced_tables_has_null_advanced_fields() -> None:
 
 def test_ingests_all_players_unfiltered() -> None:
     # No minutes/position filtering: 3 stints (John x2 teams, Jane x1), 900-min Jane included.
+    # The teamless "No Team" row is skipped, not a 4th record.
     assert len(_records()) == 3
+
+
+def test_teamless_rows_are_skipped_not_phantom_stints() -> None:
+    records = _records()
+    assert not any(r.fbref_id == "cccc3333" for r in records)
+    keys = {(r.fbref_id, r.team) for r in records}
+    assert not any(team == "" or team is None for _fbref_id, team in keys)

@@ -74,3 +74,13 @@ def test_raises_when_challenge_never_clears(tmp_path) -> None:
 
     with pytest.raises(RuntimeError):
         _fetcher(tmp_path, pages, []).fetch("https://fbref/x")
+
+
+def test_default_now_is_utc_iso_timestamp() -> None:
+    from datetime import datetime
+
+    from app.ingest.browser import _default_now
+
+    parsed = datetime.fromisoformat(_default_now())
+    assert parsed.tzinfo is not None
+    assert parsed.utcoffset().total_seconds() == 0

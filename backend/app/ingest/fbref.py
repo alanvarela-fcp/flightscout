@@ -1,11 +1,14 @@
 """FBref adapter: fetch + parse the 9 player-season stat tables and merge into records."""
 
+import logging
 from dataclasses import dataclass
 
 from app.ingest.fbref_parse import parse_stat_table
 from app.ingest.fbref_urls import STAT_TYPES, player_season_stats_url
 from app.ingest.fetchers import Fetcher
 from app.ingest.leagues import League
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)
@@ -75,12 +78,23 @@ class FbrefAdapter:
         # One record per (player, team) stint: FBref lists a row per squad for
         # mid-season transfers, and the schema keys stats on (player, league, season, team).
         merged: dict[tuple[str, str], dict[str, str]] = {}
+        skipped_teamless = 0
         for stat_type in STAT_TYPES:
             url = player_season_stats_url(league, season_start_year, stat_type, self._base_url)
             response = self._fetcher.fetch(url)
             for row in parse_stat_table(response.content, stat_type):
-                team = row.get("squad") or row.get("team") or ""
+                team = row.get("squad") or row.get("team")
+                if not team:
+                    skipped_teamless += 1
+                    continue
                 merged.setdefault((row["fbref_id"], team), {}).update(row)
+        if skipped_teamless:
+            logger.warning(
+                "fbref %s %s: skipped %d row(s) without a team cell",
+                league.code,
+                season_start_year,
+                skipped_teamless,
+            )
         return [
             self._build(fbref_id, cells, league, season_start_year)
             for (fbref_id, _team), cells in merged.items()
