@@ -1,6 +1,6 @@
 # CLAUDE.md — FlightScout
 
-Football talent-identification and backtesting platform. Personal project, €0 budget, runs 100% locally. The full specification lives in [flightscout_claude_code_prompt.md](flightscout_claude_code_prompt.md) ("the BRIEF") — read it before starting any phase; this file is only the operating summary.
+Football talent-identification and backtesting platform. Personal project, €0 budget, runs 100% locally. The full specification lives in [docs/BRIEF.md](docs/BRIEF.md) ("the BRIEF") — read it before starting any phase; this file is only the operating summary.
 
 **Languages:** product UI in pt-PT (all strings in one i18n dictionary from day one). Code, comments, commits, docs in English. Conversation with the owner in Portuguese (pt-PT).
 
