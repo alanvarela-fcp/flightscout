@@ -219,7 +219,7 @@ def parse_player_profile(html: str | bytes, tm_player_id: int) -> TmPlayerProfil
     return TmPlayerProfile(
         tm_player_id=tm_player_id,
         name=name,
-        full_name=_label_value(soup, "Full name:"),
+        full_name=_label_value(soup, "Full name:") or _label_value(soup, "Name in home country:"),
         date_of_birth=dob,
         age=age,
         citizenship=citizenship,

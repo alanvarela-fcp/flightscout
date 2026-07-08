@@ -1,7 +1,7 @@
 """Record real Transfermarkt pages/JSON for Primeira Liga 2022-23 into test fixtures.
 
 One-time/dev use; network required; ~8 polite requests. The player ids recorded are
-DISCOVERED from the live squad page (first + last outfield entries), not hardcoded.
+DISCOVERED from the live squad page (first and last squad entries), not hardcoded.
 Run: uv run python -m scripts.record_tm_fixtures
 """
 

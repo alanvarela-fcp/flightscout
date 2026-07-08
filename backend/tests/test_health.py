@@ -25,6 +25,7 @@ def test_health_reports_unreachable_db(monkeypatch) -> None:
 
 
 def test_engine_configured_with_connect_timeout() -> None:
+    from app.config import settings
     from app.db import CONNECT_ARGS
 
-    assert CONNECT_ARGS["connect_timeout"] == 5
+    assert CONNECT_ARGS["connect_timeout"] == settings.db_connect_timeout_seconds

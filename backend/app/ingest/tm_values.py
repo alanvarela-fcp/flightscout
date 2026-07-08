@@ -4,6 +4,7 @@ The MIT reference wrapper returns TM strings raw; this conversion layer is Fligh
 own. TM strings carry non-breaking spaces and several coexisting formats per field.
 """
 
+import math
 import re
 from datetime import date, datetime
 
@@ -24,8 +25,12 @@ def parse_money_eur(raw: str | int | float | None) -> int | None:
     """'€40.00m' / '€850k' / '€1.2bn' / '3,00 Mio. €' / '-' / 40000000 -> int euros or None."""
     if raw is None:
         return None
+    if isinstance(raw, bool):
+        return None
     if isinstance(raw, int | float):
-        return int(raw)
+        if isinstance(raw, float) and (math.isnan(raw) or math.isinf(raw)):
+            return None
+        return int(round(raw))
     text = _clean(raw)
     if not text or text in _EMPTY_MARKERS:
         return None

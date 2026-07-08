@@ -36,6 +36,7 @@ def test_profile_parses_identity_fields(tag: str) -> None:
     profile = parse_player_profile(_read(f"{tag}_profile.html"), 0)
     assert profile is not None
     assert profile.name
+    assert profile.full_name is not None  # captured via "Name in home country:" fallback
     assert profile.date_of_birth is not None
     assert profile.citizenship  # at least one nationality
     assert profile.position_main

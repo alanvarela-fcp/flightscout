@@ -23,6 +23,11 @@ from app.ingest.tm_values import parse_height_cm, parse_money_eur, parse_tm_date
         (15_000_000.0, 15_000_000),
         ("loan", None),
         ("free transfer", None),
+        (True, None),
+        (False, None),
+        (2.7, 3),
+        (float("nan"), None),
+        (float("inf"), None),
     ],
 )
 def test_parse_money_eur(raw, expected) -> None:

@@ -139,3 +139,21 @@ def test_parse_player_profile_citizenship_from_flag_titles() -> None:
     profile = parse_player_profile(PROFILE_FLAG_CITIZENSHIP, 555)
     assert profile is not None
     assert profile.citizenship == ["Portugal", "Angola"]
+
+
+# Real TM profiles often omit "Full name:" entirely and carry the equivalent under
+# "Name in home country:" instead (e.g. Rodrigo Pinho's is "Rodrigo Cunha Pereira de
+# Pinho"; can also be non-Latin script such as Greek) - the parser must fall back to it.
+NAME_IN_HOME_COUNTRY_ONLY = """
+<html><body>
+<h1 class="data-header__headline-wrapper">Rodrigo Pinho</h1>
+<span itemprop="birthDate">Sep 25, 1991 (34)</span>
+<span>Name in home country:</span><span>Rodrigo Cunha Pereira de Pinho</span>
+</body></html>
+"""
+
+
+def test_full_name_falls_back_to_name_in_home_country() -> None:
+    profile = parse_player_profile(NAME_IN_HOME_COUNTRY_ONLY, 55)
+    assert profile is not None
+    assert profile.full_name == "Rodrigo Cunha Pereira de Pinho"
