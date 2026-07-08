@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     )
 
     database_url: str = "postgresql+psycopg://flightscout:flightscout@localhost:5432/flightscout"
+    db_connect_timeout_seconds: int = 5
     gemini_api_key: str | None = None
     cache_dir: Path = REPO_ROOT / "data" / "cache"
     scraper_user_agent: str = (

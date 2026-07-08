@@ -31,3 +31,8 @@ def test_fbref_settings_defaults() -> None:
     assert s.fbref_base_url == "https://fbref.com"
     assert s.chrome_headless is True
     assert s.chrome_binary_path is None
+
+
+def test_db_connect_timeout_default() -> None:
+    s = Settings(_env_file=None)
+    assert s.db_connect_timeout_seconds == 5

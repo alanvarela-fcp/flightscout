@@ -22,3 +22,9 @@ def test_health_reports_unreachable_db(monkeypatch) -> None:
     monkeypatch.setattr(main, "engine", dead_engine)
     body = TestClient(main.app).get("/health").json()
     assert body["db"] == "unreachable"
+
+
+def test_engine_configured_with_connect_timeout() -> None:
+    from app.db import CONNECT_ARGS
+
+    assert CONNECT_ARGS["connect_timeout"] == 5
