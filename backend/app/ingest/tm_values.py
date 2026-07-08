@@ -8,7 +8,7 @@ import re
 from datetime import date, datetime
 
 _EMPTY_MARKERS = {"-", "?"}
-_DATE_FORMATS = ("%b %d, %Y", "%d.%m.%Y", "%Y-%m-%d")
+_DATE_FORMATS = ("%b %d, %Y", "%d.%m.%Y", "%Y-%m-%d", "%d/%m/%Y")
 _DOB_AGE = re.compile(r"^(?P<dob>.+?)\s*\((?P<age>\d{1,2})\)\s*$")
 _HEIGHT = re.compile(r"^(?P<meters>\d)[,.](?P<cm>\d{2})m?$")
 
@@ -47,7 +47,12 @@ def parse_money_eur(raw: str | int | float | None) -> int | None:
 
 
 def parse_tm_date(raw: str | None) -> date | None:
-    """'Jun 28, 1987' / '30.06.2025' / '2004-12-20' / '-' -> date or None."""
+    """'Jun 28, 1987' / '30.06.2025' / '2004-12-20' / '26/04/1994' / '-' -> date or None.
+
+    The slash format (day/month/year) is what the live /ceapi/ payloads and squad/profile
+    pages actually use (verified Task 6 live validation) - recon's assumption of a
+    comma-space or dot format for these fields was wrong.
+    """
     text = _clean(raw)
     if not text or text in _EMPTY_MARKERS:
         return None

@@ -35,6 +35,8 @@ def test_parse_money_eur(raw, expected) -> None:
         ("Jun 28, 1987", date(1987, 6, 28)),
         ("30.06.2025", date(2025, 6, 30)),
         ("2004-12-20", date(2004, 12, 20)),
+        ("26/04/1994", date(1994, 4, 26)),  # real /ceapi/ + squad/profile date format
+        ("09/06/2012", date(2012, 6, 9)),
         ("Jun\xa028, 1987", date(1987, 6, 28)),  # non-breaking space
         ("-", None),
         (None, None),
