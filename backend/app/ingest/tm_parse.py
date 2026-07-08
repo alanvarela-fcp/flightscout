@@ -147,11 +147,15 @@ def parse_club_squad(html: str | bytes) -> list[TmSquadPlayer]:
     return players
 
 
-def _label_value(soup: BeautifulSoup, label: str) -> str | None:
+def _label_value_span(soup: BeautifulSoup, label: str) -> Tag | None:
     node = soup.find("span", string=re.compile(rf"^\s*{re.escape(label)}\s*$"))
     if node is None:
         return None
-    value = node.find_next("span")
+    return node.find_next("span")
+
+
+def _label_value(soup: BeautifulSoup, label: str) -> str | None:
+    value = _label_value_span(soup, label)
     return value.get_text(" ", strip=True) if value else None
 
 
@@ -172,16 +176,28 @@ def parse_player_profile(html: str | bytes, tm_player_id: int) -> TmPlayerProfil
     dob_node = soup.find("span", attrs={"itemprop": "birthDate"})
     dob, age = split_dob_age(dob_node.get_text(strip=True) if dob_node else None)
 
-    citizenship_raw = _label_value(soup, "Citizenship:")
-    citizenship = (
-        [
-            part.strip()
-            for part in re.split(r"\s{2,}|\xa0", citizenship_raw)
-            if part.strip()
+    # Live pages render each nationality as its own text node around a flag <img>,
+    # separated only by <br/>; get_text() then discards the whitespace-only fragments
+    # between them, losing the separator. Flag `title` attributes are the robust source
+    # (mirrors squad-row nationality extraction); fall back to text-splitting only for
+    # pages/fixtures that render citizenship as plain text with no flag images.
+    citizenship_span = _label_value_span(soup, "Citizenship:")
+    citizenship: list[str] = []
+    if citizenship_span is not None:
+        flags = [
+            str(img["title"]).strip()
+            for img in citizenship_span.find_all("img", class_="flaggenrahmen")
+            if img.get("title")
         ]
-        if citizenship_raw
-        else []
-    )
+        if flags:
+            citizenship = flags
+        else:
+            citizenship_raw = citizenship_span.get_text(" ", strip=True)
+            citizenship = (
+                [part.strip() for part in re.split(r"\s{2,}|\xa0", citizenship_raw) if part.strip()]
+                if citizenship_raw
+                else []
+            )
 
     position_main: str | None = None
     position_other: list[str] = []
@@ -198,7 +214,7 @@ def parse_player_profile(html: str | bytes, tm_player_id: int) -> TmPlayerProfil
 
     club_span = soup.find("span", class_="data-header__club")
     club_anchor = club_span.find("a", href=True) if club_span else None
-    contract_raw = _label_value(soup, "Contract expires")
+    contract_raw = _label_value(soup, "Contract expires:")
 
     return TmPlayerProfile(
         tm_player_id=tm_player_id,

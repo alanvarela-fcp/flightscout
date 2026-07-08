@@ -44,7 +44,7 @@ PROFILE = """
 <html><body>
 <h1 class="data-header__headline-wrapper"><span>#10</span> João Doe</h1>
 <span class="data-header__club"><a href="/benfica/startseite/verein/294">Benfica</a></span>
-<span>Contract expires</span><span>Jun 30, 2027</span>
+<span>Contract expires:</span><span>Jun 30, 2027</span>
 <span itemprop="birthDate">Jun 28, 2002 (21)</span>
 <span>Full name:</span><span>João Doe da Silva</span>
 <span>Citizenship:</span><span>Portugal\xa0Brazil</span>
@@ -112,3 +112,30 @@ def test_parse_player_profile() -> None:
 
 def test_parse_player_profile_not_found_returns_none() -> None:
     assert parse_player_profile(NOT_FOUND, 999) is None
+
+
+# Live TM (verified Task 6) renders each citizenship as its own text node wrapped around
+# a flag <img>, separated by <br/> rather than inline text - get_text() then drops the
+# whitespace-only fragments between them, losing any separator. This fixture reproduces
+# that shape (flag titles, no inline separator text) to guard the flag-title extraction.
+PROFILE_FLAG_CITIZENSHIP = """
+<html><body>
+<h1 class="data-header__headline-wrapper"><span>#9</span> Ana Silva</h1>
+<span class="data-header__club"><a href="/sporting/startseite/verein/336">Sporting</a></span>
+<span>Contract expires:</span><span>Jun 30, 2026</span>
+<span itemprop="birthDate">Jan 1, 2000 (24)</span>
+<span>Citizenship:</span><span>
+<img class="flaggenrahmen" title="Portugal"/>\xa0\xa0Portugal<br/>
+<img class="flaggenrahmen" title="Angola"/>\xa0\xa0Angola
+</span>
+<span>Height:</span><span>1,70\xa0m</span>
+<span>Foot:</span><span>right</span>
+<dl><dt>Main position:</dt><dd>Centre-Forward</dd></dl>
+</body></html>
+"""
+
+
+def test_parse_player_profile_citizenship_from_flag_titles() -> None:
+    profile = parse_player_profile(PROFILE_FLAG_CITIZENSHIP, 555)
+    assert profile is not None
+    assert profile.citizenship == ["Portugal", "Angola"]
