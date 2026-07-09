@@ -1,11 +1,20 @@
 """FlightScout CLI - data operations entrypoint (ingest, refresh, score, backtest)."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import typer
 
 from app.config import settings
 from app.ingest.coverage import build_coverage, render_coverage, write_coverage_json
 from app.ingest.leagues import all_league_codes
 from app.ingest.normalize import parse_season
+
+if TYPE_CHECKING:
+    from app.ingest.browser import SeleniumBrowser
+    from app.ingest.fbref import FbrefAdapter
+    from app.ingest.transfermarkt import TmAdapter
 
 app = typer.Typer(help="FlightScout data operations", no_args_is_help=True)
 
@@ -41,7 +50,9 @@ def _resolve_slice(name: str) -> tuple[list[str], list[int]]:
     return _SLICES[name]
 
 
-def _build_adapters(cache_max_age_seconds: float | None):
+def _build_adapters(
+    cache_max_age_seconds: float | None,
+) -> tuple[FbrefAdapter, TmAdapter, SeleniumBrowser]:
     from app.ingest.browser import BrowserFetcher, SeleniumBrowser
     from app.ingest.cache import RawCache
     from app.ingest.fbref import FbrefAdapter
@@ -64,7 +75,14 @@ def _build_adapters(cache_max_age_seconds: float | None):
     return FbrefAdapter(fbref_fetcher), TmAdapter(tm_fetcher), browser
 
 
-def _run(league_codes, seasons, kind, with_transfers, cache_max_age, resume):
+def _run(
+    league_codes: list[str],
+    seasons: list[int],
+    kind: str,
+    with_transfers: bool,
+    cache_max_age: float | None,
+    resume: int | None,
+) -> None:
     from app.db import SessionLocal
     from app.ingest.pipeline import run_ingest
 
@@ -87,7 +105,7 @@ def _run(league_codes, seasons, kind, with_transfers, cache_max_age, resume):
 @app.command()
 def ingest(
     leagues: str = typer.Option("all", help="Comma-separated league codes, or 'all'"),
-    seasons: str = typer.Option("2017-2026", help="Season range, e.g. 2017-2026"),
+    seasons: str = typer.Option("2017-2025", help="Season range, e.g. 2017-2025"),
     slice: str = typer.Option(
         "", help="Preset slice: stage-a | stage-b (overrides leagues/seasons)"
     ),
