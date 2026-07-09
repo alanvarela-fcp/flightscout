@@ -23,6 +23,7 @@ from app.models.reference import Club, League, Player
 logger = logging.getLogger(__name__)
 
 _MANUAL_STATUSES = frozenset({"confirmed", "rejected"})
+_STATUS_RANK = {"unmatched": 1, "pending_review": 2, "auto_accepted": 3}
 
 
 def upsert_league(session: Session, lg: LeagueDC) -> League:
@@ -235,6 +236,13 @@ def persist_matches(
         ).scalar_one_or_none()
         if row is not None and row.status in _MANUAL_STATUSES:
             continue  # manual review decisions win over re-resolution
+        if row is not None:
+            existing_rank = _STATUS_RANK.get(row.status, 0)
+            incoming_rank = _STATUS_RANK.get(m.status, 0)
+            if incoming_rank < existing_rank or (
+                incoming_rank == existing_rank and m.confidence < row.confidence
+            ):
+                continue  # keep the stronger existing decision
         f = fbref_by_id.get(m.fbref_id)
         t = tm_by_id.get(m.tm_player_id) if m.tm_player_id is not None else None
         payload = {

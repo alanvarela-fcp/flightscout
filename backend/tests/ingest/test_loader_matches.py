@@ -6,6 +6,7 @@ import app.models  # noqa: F401
 from app.ingest.entity_resolution import (
     AUTO_ACCEPTED,
     PENDING_REVIEW,
+    UNMATCHED,
     FbrefIdentity,
     PlayerMatch,
     TmIdentity,
@@ -54,3 +55,33 @@ def test_manual_decision_survives_reresolution(session: Session) -> None:
                     season_start_year=2022)
     row = session.execute(select(EntityMatch)).scalar_one()
     assert row.status == "confirmed"  # not overwritten by re-resolution
+
+
+def test_auto_then_unmatched_keeps_stronger_auto(session: Session) -> None:
+    fb, tm = _ids()
+    auto = PlayerMatch("f1", 55, 0.94, AUTO_ACCEPTED, "Joao Neves", "João Neves")
+    persist_matches(session, [auto], fbref_by_id=fb, tm_by_id=tm,
+                    method="name_birth_year_v1", league_code="POR-Primeira Liga",
+                    season_start_year=2022)
+    unmatched = PlayerMatch("f1", None, 0.0, UNMATCHED, "Joao Neves", None)
+    persist_matches(session, [unmatched], fbref_by_id=fb, tm_by_id={},
+                    method="name_birth_year_v1", league_code="POL-Ekstraklasa",
+                    season_start_year=2022)
+    row = session.execute(select(EntityMatch)).scalar_one()
+    assert row.status == AUTO_ACCEPTED  # stronger existing decision kept
+    assert row.tm_player_id == 55
+
+
+def test_unmatched_then_auto_upgrades_to_auto(session: Session) -> None:
+    fb, tm = _ids()
+    unmatched = PlayerMatch("f1", None, 0.0, UNMATCHED, "Joao Neves", None)
+    persist_matches(session, [unmatched], fbref_by_id=fb, tm_by_id={},
+                    method="name_birth_year_v1", league_code="POL-Ekstraklasa",
+                    season_start_year=2022)
+    auto = PlayerMatch("f1", 55, 0.94, AUTO_ACCEPTED, "Joao Neves", "João Neves")
+    persist_matches(session, [auto], fbref_by_id=fb, tm_by_id=tm,
+                    method="name_birth_year_v1", league_code="POR-Primeira Liga",
+                    season_start_year=2022)
+    row = session.execute(select(EntityMatch)).scalar_one()
+    assert row.status == AUTO_ACCEPTED
+    assert row.tm_player_id == 55
