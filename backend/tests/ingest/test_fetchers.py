@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timedelta
+
 import httpx
 import pytest
 
@@ -170,3 +172,71 @@ def test_transport_error_is_retried_then_succeeds(tmp_path) -> None:
     got = f.fetch("https://tm/x")
     assert got.status == 200
     assert attempts["n"] == 2
+
+
+def test_stale_cache_entry_is_refetched(tmp_path) -> None:
+    from app.ingest.cache import RawCache
+    from app.ingest.fetchers import RequestsFetcher
+
+    cache = RawCache(tmp_path)
+    old = (datetime.now(UTC) - timedelta(hours=2)).isoformat()
+    cache.set("tm", "http://x", b"OLD", 200, old)
+
+    calls: list[str] = []
+
+    class _Client:
+        headers: dict = {}
+
+        def get(self, url: str):
+            calls.append(url)
+
+            class _R:
+                status_code = 200
+                content = b"NEW"
+
+            return _R()
+
+    f = RequestsFetcher(
+        cache, "tm", "UA", 0.0, 0.0, client=_Client(),
+        sleep=lambda _s: None, cache_max_age_seconds=60.0,
+    )
+    assert f.fetch("http://x").content == b"NEW"  # 2h old > 60s -> re-fetch
+    assert calls == ["http://x"]
+
+
+def test_fresh_cache_entry_is_served(tmp_path) -> None:
+    from app.ingest.cache import RawCache
+    from app.ingest.fetchers import RequestsFetcher
+
+    cache = RawCache(tmp_path)
+    cache.set("tm", "http://x", b"OLD", 200, datetime.now(UTC).isoformat())
+
+    class _Client:
+        headers: dict = {}
+
+        def get(self, url: str):  # must never be called
+            raise AssertionError("should not fetch")
+
+    f = RequestsFetcher(
+        cache, "tm", "UA", 0.0, 0.0, client=_Client(),
+        sleep=lambda _s: None, cache_max_age_seconds=3600.0,
+    )
+    assert f.fetch("http://x").content == b"OLD"
+
+
+def test_no_max_age_serves_any_cached_entry(tmp_path) -> None:
+    from app.ingest.cache import RawCache
+    from app.ingest.fetchers import RequestsFetcher
+
+    cache = RawCache(tmp_path)
+    old = (datetime.now(UTC) - timedelta(days=999)).isoformat()
+    cache.set("tm", "http://x", b"OLD", 200, old)
+
+    class _Client:
+        headers: dict = {}
+
+        def get(self, url: str):
+            raise AssertionError("should not fetch")
+
+    f = RequestsFetcher(cache, "tm", "UA", 0.0, 0.0, client=_Client(), sleep=lambda _s: None)
+    assert f.fetch("http://x").content == b"OLD"  # cache_max_age_seconds default None

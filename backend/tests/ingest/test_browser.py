@@ -84,3 +84,29 @@ def test_default_now_is_utc_iso_timestamp() -> None:
     parsed = datetime.fromisoformat(_default_now())
     assert parsed.tzinfo is not None
     assert parsed.utcoffset().total_seconds() == 0
+
+
+def test_stale_cache_entry_is_refetched(tmp_path) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    cache = RawCache(tmp_path)
+    old = (datetime.now(UTC) - timedelta(hours=2)).isoformat()
+    cache.set("fbref", "https://fbref/x", b"OLD", 200, old)
+
+    calls: list[str] = []
+
+    def pages(url):
+        calls.append(url)
+        return GOOD
+
+    f = BrowserFetcher(
+        cache=cache,
+        source="fbref",
+        delay=0.0,
+        page_fetch=pages,
+        sleep=lambda _s: None,
+        cache_max_age_seconds=60.0,
+    )
+    got = f.fetch("https://fbref/x")
+    assert got.content == GOOD.encode("utf-8")  # 2h old > 60s -> re-fetch
+    assert calls == ["https://fbref/x"]

@@ -34,6 +34,8 @@ class RequestsFetcher:
         sleep: Callable[[float], None] = time.sleep,
         now: Callable[[], str] = _default_now,
         rng: Callable[[], float] = random.random,
+        cache_max_age_seconds: float | None = None,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._cache = cache
         self._source = source
@@ -47,10 +49,21 @@ class RequestsFetcher:
         self._sleep = sleep
         self._now = now
         self._rng = rng
+        self._cache_max_age_seconds = cache_max_age_seconds
+        self._clock = clock
+
+    def _is_fresh(self, cached: CachedResponse) -> bool:
+        if self._cache_max_age_seconds is None:
+            return True
+        try:
+            fetched = datetime.fromisoformat(cached.fetched_at)
+        except ValueError:
+            return False
+        return (self._clock() - fetched).total_seconds() <= self._cache_max_age_seconds
 
     def fetch(self, url: str) -> CachedResponse:
         cached = self._cache.get(self._source, url)
-        if cached is not None:
+        if cached is not None and self._is_fresh(cached):
             return cached
         last_status: int | None = None
         response: httpx.Response | None = None
