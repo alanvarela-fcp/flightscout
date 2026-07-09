@@ -68,3 +68,89 @@ def score_pair(f: FbrefIdentity, t: TmIdentity) -> float:
         return round(_NAME_WEIGHT * name_sim, 4)
     year_match = 1.0 if f.birth_year == t.birth_year else 0.0
     return round(_NAME_WEIGHT * name_sim + _YEAR_WEIGHT * year_match, 4)
+
+
+AUTO_ACCEPTED = "auto_accepted"
+PENDING_REVIEW = "pending_review"
+UNMATCHED = "unmatched"
+
+
+@dataclass(frozen=True, slots=True)
+class PlayerMatch:
+    fbref_id: str
+    tm_player_id: int | None
+    confidence: float
+    status: str
+    fbref_name: str | None
+    tm_name: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class _Candidate:
+    fbref: FbrefIdentity
+    tm: TmIdentity
+    score: float
+    runner_up: float  # best OTHER score for this fbref player (ambiguity guard)
+
+
+def _rank_candidates(
+    fbref_identities: list[FbrefIdentity], tm_identities: list[TmIdentity]
+) -> dict[str, _Candidate]:
+    best: dict[str, _Candidate] = {}
+    for f in fbref_identities:
+        scored = sorted(
+            ((score_pair(f, t), t) for t in tm_identities), key=lambda x: x[0], reverse=True
+        )
+        if not scored:
+            continue
+        top_score, top_tm = scored[0]
+        runner_up = scored[1][0] if len(scored) > 1 else 0.0
+        best[f.fbref_id] = _Candidate(f, top_tm, top_score, runner_up)
+    return best
+
+
+def resolve(
+    fbref_identities: list[FbrefIdentity],
+    tm_identities: list[TmIdentity],
+    auto_threshold: float = 0.90,
+    review_threshold: float = 0.70,
+    margin: float = 0.05,
+) -> list[PlayerMatch]:
+    """One PlayerMatch per FBref identity. Greedy one-to-one auto-accept with an
+    ambiguity margin; everything else falls to review or unmatched. Nothing is dropped."""
+    candidates = _rank_candidates(fbref_identities, tm_identities)
+    # Greedy: assign auto-accepts in descending confidence so the strongest claim wins a TM id.
+    taken_tm: set[int] = set()
+    auto: dict[str, int] = {}
+    for fbref_id, cand in sorted(candidates.items(), key=lambda kv: kv[1].score, reverse=True):
+        unambiguous = (cand.score - cand.runner_up) >= margin
+        if (
+            cand.score >= auto_threshold
+            and unambiguous
+            and cand.tm.tm_player_id not in taken_tm
+        ):
+            auto[fbref_id] = cand.tm.tm_player_id
+            taken_tm.add(cand.tm.tm_player_id)
+
+    matches: list[PlayerMatch] = []
+    for f in fbref_identities:
+        cand = candidates.get(f.fbref_id)
+        if cand is None:  # no TM identities at all
+            matches.append(PlayerMatch(f.fbref_id, None, 0.0, UNMATCHED, f.raw_name, None))
+            continue
+        if f.fbref_id in auto:
+            status = AUTO_ACCEPTED
+            tm_id: int | None = cand.tm.tm_player_id
+            tm_name: str | None = cand.tm.raw_name
+        elif cand.score >= review_threshold:
+            status = PENDING_REVIEW
+            tm_id = cand.tm.tm_player_id  # surface the best candidate for the reviewer
+            tm_name = cand.tm.raw_name
+        else:
+            status = UNMATCHED
+            tm_id = None
+            tm_name = None
+        matches.append(
+            PlayerMatch(f.fbref_id, tm_id, cand.score, status, f.raw_name, tm_name)
+        )
+    return matches
