@@ -1,0 +1,117 @@
+"""Idempotent upserts from typed ingest records into ORM rows (one snapshot at a time).
+
+Reference upserts (leagues/clubs/players) live here alongside fact upserts and entity-match
+persistence — they change together (all part of loading one league-season) and share the
+one-to-one identity guards.
+"""
+
+import logging
+from datetime import date, datetime
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.ingest.leagues import League as LeagueDC
+from app.models.reference import Club, League, Player
+
+logger = logging.getLogger(__name__)
+
+
+def upsert_league(session: Session, lg: LeagueDC) -> League:
+    row = session.execute(select(League).where(League.code == lg.code)).scalar_one_or_none()
+    if row is not None:
+        return row
+    row = League(
+        code=lg.code,
+        name=lg.name,
+        country=lg.country,
+        strength_coefficient=lg.strength_coefficient,
+        fbref_name=lg.fbref_name,
+        tm_competition_code=lg.tm_competition_code,
+        season_start_month=lg.season_start_month,
+        season_end_month=lg.season_end_month,
+    )
+    session.add(row)
+    return row
+
+
+def upsert_club(
+    session: Session, tm_club_id: int, name: str, country: str | None, retrieved_at: datetime
+) -> Club:
+    row = session.execute(
+        select(Club).where(Club.tm_club_id == tm_club_id)
+    ).scalar_one_or_none()
+    if row is not None:
+        return row
+    row = Club(tm_club_id=tm_club_id, name=name, country=country, retrieved_at=retrieved_at)
+    session.add(row)
+    return row
+
+
+def upsert_player(
+    session: Session,
+    *,
+    fbref_id: str | None,
+    tm_player_id: int | None,
+    full_name: str,
+    normalized_name: str,
+    date_of_birth: date | None,
+    nationality: str | None,
+    position_group: str | None,
+    is_goalkeeper: bool,
+    foot: str | None,
+    height_cm: int | None,
+) -> Player:
+    row: Player | None = None
+    if fbref_id is not None:
+        row = session.execute(
+            select(Player).where(Player.fbref_id == fbref_id)
+        ).scalar_one_or_none()
+    # Only fall back to a tm_player_id lookup when fbref_id is absent (i.e. tm_player_id is
+    # the sole identity key). A non-null fbref_id that matched no row is a distinct identity
+    # and must not be merged into another player's row just because it shares a tm_player_id.
+    if row is None and fbref_id is None and tm_player_id is not None:
+        row = session.execute(
+            select(Player).where(Player.tm_player_id == tm_player_id)
+        ).scalar_one_or_none()
+
+    # Load-time one-to-one guard: never steal a tm_player_id already held by another player.
+    if tm_player_id is not None:
+        holder = session.execute(
+            select(Player).where(Player.tm_player_id == tm_player_id)
+        ).scalar_one_or_none()
+        if holder is not None and holder is not row:
+            logger.warning(
+                "tm_player_id %s already held by player %s; not attaching to fbref %s",
+                tm_player_id, holder.id, fbref_id,
+            )
+            tm_player_id = None
+
+    if row is None:
+        row = Player(
+            fbref_id=fbref_id,
+            tm_player_id=tm_player_id,
+            full_name=full_name,
+            normalized_name=normalized_name,
+            date_of_birth=date_of_birth,
+            nationality=nationality,
+            position_group=position_group,
+            is_goalkeeper=is_goalkeeper,
+            foot=foot,
+            height_cm=height_cm,
+        )
+        session.add(row)
+        return row
+
+    # Coalesce: fill nulls / attach identity, never overwrite a non-null with null.
+    row.fbref_id = row.fbref_id or fbref_id
+    row.tm_player_id = row.tm_player_id or tm_player_id
+    row.full_name = full_name or row.full_name
+    row.normalized_name = normalized_name or row.normalized_name
+    row.date_of_birth = date_of_birth or row.date_of_birth
+    row.nationality = nationality or row.nationality
+    row.position_group = position_group or row.position_group
+    row.is_goalkeeper = is_goalkeeper or row.is_goalkeeper
+    row.foot = foot or row.foot
+    row.height_cm = height_cm or row.height_cm
+    return row
