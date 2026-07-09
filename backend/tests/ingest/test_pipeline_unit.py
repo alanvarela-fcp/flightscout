@@ -58,7 +58,10 @@ class FakeTm:
         return []
 
 
-def test_process_unit_loads_matched_and_unmatched(session: Session) -> None:
+def test_process_unit_loads_matched_and_unmatched(
+    session: Session, tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "reports_dir", tmp_path)
     now = datetime.now(UTC)
     result = process_unit(
         session, get_league("POR-Primeira Liga"), 2022,
@@ -88,3 +91,4 @@ def test_process_unit_loads_matched_and_unmatched(session: Session) -> None:
     assert match_statuses["f_match"] == "auto_accepted"
     assert match_statuses["f_solo"] == "unmatched"
     assert result.review_csv.exists()
+    assert tmp_path in result.review_csv.parents  # writes isolated under tmp_path

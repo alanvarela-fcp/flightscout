@@ -3,10 +3,12 @@
 import logging
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Protocol
 
 from sqlalchemy.orm import Session
 
+from app.config import Settings
 from app.ingest.entity_resolution import (
     AUTO_ACCEPTED,
     PENDING_REVIEW,
@@ -60,7 +62,7 @@ class UnitResult:
     auto: int
     pending: int
     unmatched: int
-    review_csv: object  # pathlib.Path
+    review_csv: Path
 
 
 def _slug(code: str) -> str:
@@ -75,7 +77,7 @@ def process_unit(
     fbref: FbrefLike,
     tm: TmLike,
     snapshot_id: int,
-    settings,
+    settings: Settings,
     with_transfers: bool,
     now: datetime,
 ) -> UnitResult:
