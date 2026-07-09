@@ -31,3 +31,9 @@ def test_valuation_has_reference_and_retrieval_metadata() -> None:
 
 def test_player_has_goalkeeper_flag() -> None:
     assert "is_goalkeeper" in Base.metadata.tables["players"].columns
+
+
+def test_player_season_stats_has_xag() -> None:
+    cols = Base.metadata.tables["player_season_stats"].columns
+    assert "xag" in cols
+    assert cols["xag"].nullable is True

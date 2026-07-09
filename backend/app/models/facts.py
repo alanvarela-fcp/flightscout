@@ -44,6 +44,7 @@ class PlayerSeasonStats(Base):
     xg: Mapped[float | None] = mapped_column(Float, nullable=True)
     npxg: Mapped[float | None] = mapped_column(Float, nullable=True)
     xa: Mapped[float | None] = mapped_column(Float, nullable=True)
+    xag: Mapped[float | None] = mapped_column(Float, nullable=True)
     sca: Mapped[float | None] = mapped_column(Float, nullable=True)
     gca: Mapped[float | None] = mapped_column(Float, nullable=True)
     progressive_passes: Mapped[int | None] = mapped_column(Integer, nullable=True)
