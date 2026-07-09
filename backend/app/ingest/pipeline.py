@@ -2,10 +2,11 @@
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -21,6 +22,7 @@ from app.ingest.entity_resolution import (
 )
 from app.ingest.fbref import FbrefPlayerSeason
 from app.ingest.leagues import League as LeagueDC
+from app.ingest.leagues import get_league
 from app.ingest.loader import (
     persist_matches,
     replace_transfers,
@@ -35,6 +37,7 @@ from app.ingest.normalize import map_position
 from app.ingest.review_queue import export_review_queue
 from app.ingest.tm_json import TmTransfer, TmValuation
 from app.ingest.tm_parse import TmClubRef, TmPlayerProfile, TmSquadPlayer
+from app.models.ingest import IngestProgress, Snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -202,3 +205,69 @@ def process_unit(
         unmatched=sum(1 for m in matches if m.status == UNMATCHED),
         review_csv=review_csv,
     )
+
+
+def run_ingest(
+    session: Session,
+    *,
+    league_codes: list[str],
+    seasons: list[int],
+    kind: str,
+    fbref: FbrefLike,
+    tm: TmLike,
+    settings: Settings,
+    with_transfers: bool,
+    resume_snapshot_id: int | None = None,
+    process=process_unit,
+) -> Snapshot:
+    if resume_snapshot_id is not None:
+        snapshot = session.get(Snapshot, resume_snapshot_id)
+        if snapshot is None:
+            raise ValueError(f"snapshot {resume_snapshot_id} not found")
+    else:
+        snapshot = Snapshot(
+            kind=kind, status="running", leagues=list(league_codes), seasons=list(seasons)
+        )
+        session.add(snapshot)
+        session.commit()
+
+    done = {
+        (p.league_code, p.season_start_year)
+        for p in session.execute(
+            select(IngestProgress).where(
+                IngestProgress.snapshot_id == snapshot.id,
+                IngestProgress.status == "done",
+            )
+        ).scalars()
+    }
+
+    all_done = True
+    for code in league_codes:
+        league = get_league(code)
+        for season in seasons:
+            if (code, season) in done:
+                continue
+            try:
+                process(
+                    session, league, season,
+                    fbref=fbref, tm=tm, snapshot_id=snapshot.id, settings=settings,
+                    with_transfers=with_transfers, now=datetime.now(UTC),
+                )
+                session.add(IngestProgress(
+                    snapshot_id=snapshot.id, league_code=code, season_start_year=season,
+                    stage="loaded", status="done",
+                ))
+                session.commit()
+            except Exception as exc:  # unit-level isolation: never abort the sweep
+                session.rollback()
+                logger.exception("unit failed: %s %s", code, season)
+                session.add(IngestProgress(
+                    snapshot_id=snapshot.id, league_code=code, season_start_year=season,
+                    stage="loaded", status="failed", error=str(exc)[:500],
+                ))
+                session.commit()
+                all_done = False
+
+    snapshot.status = "completed" if all_done else "partial"
+    session.commit()
+    return snapshot
