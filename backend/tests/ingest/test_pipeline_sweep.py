@@ -59,3 +59,22 @@ def test_resume_skips_completed_units(session: Session) -> None:
         resume_snapshot_id=snap.id, process=fake_process,
     )
     assert calls == []  # already done -> not reprocessed
+
+
+def test_resume_uses_snapshots_stored_scope_not_passed_args(session: Session) -> None:
+    snap = Snapshot(kind="slice", status="running", leagues=["POR-Primeira Liga"], seasons=[2022])
+    session.add(snap)
+    session.commit()
+
+    calls: list[tuple[str, int]] = []
+
+    def fake_process(sess, league, season, **kw):
+        calls.append((league.code, season))
+        return UnitResult(league.code, season, 1, 1, 1, 0, 0, review_csv=None)
+
+    run_ingest(
+        session, league_codes=["POL-Ekstraklasa"], seasons=[2099], kind="slice",
+        fbref=None, tm=None, settings=settings, with_transfers=False,
+        resume_snapshot_id=snap.id, process=fake_process,
+    )
+    assert calls == [("POR-Primeira Liga", 2022)]  # snapshot scope wins, not the passed args

@@ -1,6 +1,7 @@
 """Resumable ingestion orchestrator. process_unit does ONE league-season; run_ingest sweeps."""
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -218,12 +219,14 @@ def run_ingest(
     settings: Settings,
     with_transfers: bool,
     resume_snapshot_id: int | None = None,
-    process=process_unit,
+    process: Callable[..., UnitResult] = process_unit,
 ) -> Snapshot:
     if resume_snapshot_id is not None:
         snapshot = session.get(Snapshot, resume_snapshot_id)
         if snapshot is None:
             raise ValueError(f"snapshot {resume_snapshot_id} not found")
+        league_codes = list(snapshot.leagues)
+        seasons = list(snapshot.seasons)
     else:
         snapshot = Snapshot(
             kind=kind, status="running", leagues=list(league_codes), seasons=list(seasons)
