@@ -11,7 +11,11 @@ from datetime import date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ingest.fbref import FbrefPlayerSeason
 from app.ingest.leagues import League as LeagueDC
+from app.ingest.normalize import season_label
+from app.ingest.tm_json import TmTransfer, TmValuation
+from app.models.facts import MarketValuation, PlayerSeasonStats, Transfer
 from app.models.reference import Club, League, Player
 
 logger = logging.getLogger(__name__)
@@ -118,3 +122,94 @@ def upsert_player(
     row.foot = foot or row.foot
     row.height_cm = height_cm or row.height_cm
     return row
+
+
+def upsert_season_stats(
+    session: Session,
+    *,
+    player_id: int,
+    league_id: int,
+    rec: FbrefPlayerSeason,
+    snapshot_id: int | None,
+    retrieved_at: datetime,
+) -> None:
+    row = session.execute(
+        select(PlayerSeasonStats).where(
+            PlayerSeasonStats.player_id == player_id,
+            PlayerSeasonStats.league_id == league_id,
+            PlayerSeasonStats.season_start_year == rec.season_start_year,
+            PlayerSeasonStats.team == rec.team,
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        row = PlayerSeasonStats(
+            player_id=player_id,
+            league_id=league_id,
+            season_start_year=rec.season_start_year,
+            season_label=season_label(rec.season_start_year),
+            team=rec.team,
+        )
+        session.add(row)
+    for col in (
+        "minutes", "starts", "matches", "goals", "assists", "xg", "npxg", "xa", "xag",
+        "sca", "gca", "progressive_passes", "progressive_carries", "key_passes",
+        "tackles", "interceptions", "aerials_won", "aerials_won_pct",
+        "yellow_cards", "red_cards",
+    ):
+        setattr(row, col, getattr(rec, col))
+    row.source = "fbref"
+    row.retrieved_at = retrieved_at
+    row.snapshot_id = snapshot_id
+
+
+def upsert_valuation(
+    session: Session,
+    *,
+    player_id: int,
+    v: TmValuation,
+    snapshot_id: int | None,
+    retrieved_at: datetime,
+) -> None:
+    row = session.execute(
+        select(MarketValuation).where(
+            MarketValuation.player_id == player_id,
+            MarketValuation.valuation_date == v.valuation_date,
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        row = MarketValuation(player_id=player_id, valuation_date=v.valuation_date)
+        session.add(row)
+    row.value_eur = v.value_eur
+    row.club_at_date = v.club_name
+    row.source = "transfermarkt"
+    row.retrieved_at = retrieved_at
+    row.snapshot_id = snapshot_id
+
+
+def replace_transfers(
+    session: Session,
+    *,
+    player_id: int,
+    transfers: list[TmTransfer],
+    snapshot_id: int | None,
+    retrieved_at: datetime,
+) -> None:
+    session.query(Transfer).filter(
+        Transfer.player_id == player_id, Transfer.snapshot_id == snapshot_id
+    ).delete()
+    for t in transfers:
+        if t.transfer_date is None:
+            continue
+        session.add(
+            Transfer(
+                player_id=player_id,
+                transfer_date=t.transfer_date,
+                from_club=t.from_club,
+                to_club=t.to_club,
+                fee_eur=t.fee_eur,
+                is_loan=t.is_loan,
+                source="transfermarkt",
+                retrieved_at=retrieved_at,
+                snapshot_id=snapshot_id,
+            )
+        )
