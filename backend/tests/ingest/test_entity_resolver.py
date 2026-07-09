@@ -69,3 +69,19 @@ def test_every_fbref_player_appears_exactly_once() -> None:
     tm = [_t(10, "a a", 2000)]
     result = resolve(fbref, tm)
     assert sorted(m.fbref_id for m in result) == ["f1", "f2", "f3"]
+
+
+def test_resolve_with_no_tm_candidates_marks_all_unmatched() -> None:
+    fbref = [_f("f1", "bernardo silva", 1994), _f("f2", "ruben dias", 1997)]
+    result = resolve(fbref, [])
+    assert all(m.status == UNMATCHED and m.tm_player_id is None for m in result)
+    assert sorted(m.fbref_id for m in result) == ["f1", "f2"]
+
+
+def test_resolution_is_deterministic_under_input_reordering() -> None:
+    fa = _f("fa", "joao silva", 2000)
+    fb = _f("fb", "joao silva", 2000)  # identical -> contest the same TM #10
+    tm = [_t(10, "joao silva", 2000)]
+    a = {m.fbref_id: (m.status, m.tm_player_id) for m in resolve([fa, fb], tm)}
+    b = {m.fbref_id: (m.status, m.tm_player_id) for m in resolve([fb, fa], tm)}
+    assert a == b  # outcome must not depend on input order

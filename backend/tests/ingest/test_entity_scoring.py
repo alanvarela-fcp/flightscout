@@ -48,7 +48,20 @@ def test_same_name_different_birth_year_scores_low() -> None:
 def test_missing_birth_year_caps_at_name_only() -> None:
     f = FbrefIdentity("f", "bernardo silva", None, "Bernardo Silva")
     t = TmIdentity(1, ("bernardo silva",), 1994, "Bernardo Silva")
-    assert score_pair(f, t) == 0.6  # can't confirm year -> name-only, never auto-accept
+    assert score_pair(f, t) == 0.75  # year unknown -> review band, reviewable, never auto-accepts
+
+
+def test_year_unknown_scores_higher_than_year_contradiction() -> None:
+    # "year unknown" (reviewable) must outrank "year contradicts" (unmatched).
+    unknown = score_pair(
+        FbrefIdentity("f", "bernardo silva", None, "Bernardo Silva"),
+        TmIdentity(1, ("bernardo silva",), 1994, "Bernardo Silva"),
+    )
+    contradiction = score_pair(
+        FbrefIdentity("f", "bernardo silva", 1990, "Bernardo Silva"),
+        TmIdentity(1, ("bernardo silva",), 1994, "Bernardo Silva"),
+    )
+    assert unknown == 0.75 and contradiction == 0.6 and unknown > contradiction
 
 
 def test_close_name_plus_year_lands_in_auto_band() -> None:

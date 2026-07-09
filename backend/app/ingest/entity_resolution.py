@@ -2,8 +2,10 @@
 
 v1 signals: normalized-name similarity (rapidfuzz token_sort_ratio) + birth-year agreement.
 FBref exposes only birth_year, so matching is year-level. Nationality/club-season overlap
-are deferred (documented). Scoring is deliberately conservative: without a confirmed birth
-year, even a perfect name cannot reach the auto-accept band.
+are deferred (documented). Scoring is deliberately conservative: name-only (year unknown)
+maxes at 0.75 — reviewable, but below the 0.90 auto-accept band; a contradicted birth year
+stays capped at 0.6 (unmatched). Perfect name-only (0.75) is now distinguishable from a
+year mismatch (0.6).
 """
 
 from dataclasses import dataclass
@@ -16,6 +18,7 @@ from app.ingest.tm_parse import TmSquadPlayer
 
 _NAME_WEIGHT = 0.6
 _YEAR_WEIGHT = 0.4
+_NAME_ONLY_WEIGHT = 0.75
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,7 +68,7 @@ def score_pair(f: FbrefIdentity, t: TmIdentity) -> float:
     name_sim = _name_similarity(f.normalized_name, t.normalized_names)
     if f.birth_year is None or t.birth_year is None:
         # Can't confirm birth year -> name-only, capped so it never auto-accepts.
-        return round(_NAME_WEIGHT * name_sim, 4)
+        return round(_NAME_ONLY_WEIGHT * name_sim, 4)
     year_match = 1.0 if f.birth_year == t.birth_year else 0.0
     return round(_NAME_WEIGHT * name_sim + _YEAR_WEIGHT * year_match, 4)
 
@@ -99,7 +102,8 @@ def _rank_candidates(
     best: dict[str, _Candidate] = {}
     for f in fbref_identities:
         scored = sorted(
-            ((score_pair(f, t), t) for t in tm_identities), key=lambda x: x[0], reverse=True
+            ((score_pair(f, t), t) for t in tm_identities),
+            key=lambda x: (-x[0], x[1].tm_player_id),
         )
         if not scored:
             continue
@@ -122,7 +126,7 @@ def resolve(
     # Greedy: assign auto-accepts in descending confidence so the strongest claim wins a TM id.
     taken_tm: set[int] = set()
     auto: dict[str, int] = {}
-    for fbref_id, cand in sorted(candidates.items(), key=lambda kv: kv[1].score, reverse=True):
+    for fbref_id, cand in sorted(candidates.items(), key=lambda kv: (-kv[1].score, kv[0])):
         unambiguous = (cand.score - cand.runner_up) >= margin
         if (
             cand.score >= auto_threshold
