@@ -67,13 +67,16 @@ def upsert_player(
         row = session.execute(
             select(Player).where(Player.fbref_id == fbref_id)
         ).scalar_one_or_none()
-    # Only fall back to a tm_player_id lookup when fbref_id is absent (i.e. tm_player_id is
-    # the sole identity key). A non-null fbref_id that matched no row is a distinct identity
-    # and must not be merged into another player's row just because it shares a tm_player_id.
-    if row is None and fbref_id is None and tm_player_id is not None:
-        row = session.execute(
+    # Fall back to a tm_player_id lookup, but only bind to the tm-matched candidate when that
+    # candidate is itself unclaimed by another fbref identity. This attaches a newly-discovered
+    # fbref_id to a pre-existing TM-only row (legitimate merge), while refusing to merge into a
+    # row that already belongs to a *different* fbref player just because they share a tm id.
+    if row is None and tm_player_id is not None:
+        candidate = session.execute(
             select(Player).where(Player.tm_player_id == tm_player_id)
         ).scalar_one_or_none()
+        if candidate is not None and candidate.fbref_id is None:
+            row = candidate
 
     # Load-time one-to-one guard: never steal a tm_player_id already held by another player.
     if tm_player_id is not None:

@@ -55,6 +55,20 @@ def test_upsert_player_creates_then_coalesces(session: Session) -> None:
     assert p2.foot == "right"
 
 
+def test_upsert_player_merges_into_tm_only_row(session: Session) -> None:
+    session.add(Player(fbref_id=None, tm_player_id=777, full_name="TM Only",
+                       normalized_name="tm only", is_goalkeeper=False))
+    session.flush()
+    merged = upsert_player(
+        session, fbref_id="new123", tm_player_id=777, full_name="TM Only",
+        normalized_name="tm only", date_of_birth=None, nationality=None,
+        position_group="MF", is_goalkeeper=False, foot=None, height_cm=None,
+    )
+    session.flush()
+    assert session.query(Player).count() == 1  # merged, not duplicated
+    assert merged.fbref_id == "new123" and merged.tm_player_id == 777
+
+
 def test_upsert_player_does_not_steal_taken_tm_id(session: Session) -> None:
     upsert_player(
         session, fbref_id="first", tm_player_id=999, full_name="A", normalized_name="a",
