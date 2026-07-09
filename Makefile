@@ -1,4 +1,5 @@
 AS_OF ?= 2023-07-01
+SLICE ?=
 
 .DEFAULT_GOAL := help
 
@@ -44,7 +45,7 @@ lint:
 	cd backend && uv run ruff check . && uv run ruff format --check .
 
 ingest:
-	cd backend && uv run python cli.py ingest
+	cd backend && uv run python cli.py ingest $(if $(SLICE),--slice $(SLICE),)
 
 refresh:
 	cd backend && uv run python cli.py refresh
