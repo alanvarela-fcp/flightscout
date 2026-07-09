@@ -27,6 +27,8 @@ class LeagueCoverage:
     auto: int
     pending: int
     unmatched: int
+    confirmed: int
+    rejected: int
     auto_rate: float
     reviewable_rate: float
     missing_birth_year: int
@@ -70,6 +72,8 @@ def build_coverage(session: Session) -> list[LeagueCoverage]:
         auto = sum(1 for m in matches if m.status == "auto_accepted")
         pending = sum(1 for m in matches if m.status == "pending_review")
         unmatched = sum(1 for m in matches if m.status == "unmatched")
+        confirmed = sum(1 for m in matches if m.status == "confirmed")
+        rejected = sum(1 for m in matches if m.status == "rejected")
         denom = len(fbref_ids) or 1
         missing_birth_year = sum(
             1 for m in matches
@@ -91,6 +95,8 @@ def build_coverage(session: Session) -> list[LeagueCoverage]:
                 auto=auto,
                 pending=pending,
                 unmatched=unmatched,
+                confirmed=confirmed,
+                rejected=rejected,
                 auto_rate=round(auto / denom, 4),
                 reviewable_rate=round(pending / denom, 4),
                 missing_birth_year=missing_birth_year,
@@ -106,7 +112,8 @@ def render_coverage(rows: list[LeagueCoverage]) -> str:
         lines.append(
             f"{c.league_code}: {c.n_players} players / {c.n_seasons} seasons / "
             f"{c.n_stat_rows} stat rows | auto={c.auto} pending={c.pending} "
-            f"unmatched={c.unmatched} (auto_rate={c.auto_rate:.2%}) | "
+            f"unmatched={c.unmatched} confirmed={c.confirmed} "
+            f"rejected={c.rejected} (auto_rate={c.auto_rate:.2%}) | "
             f"missing_birth_year={c.missing_birth_year}"
         )
     return "\n".join(lines)
