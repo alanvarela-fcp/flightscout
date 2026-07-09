@@ -36,3 +36,11 @@ def test_fbref_settings_defaults() -> None:
 def test_db_connect_timeout_default() -> None:
     s = Settings(_env_file=None)
     assert s.db_connect_timeout_seconds == 5
+
+
+def test_entity_thresholds_present() -> None:
+    from app.config import settings
+
+    assert settings.entity_auto_threshold == 0.90
+    assert settings.entity_review_threshold == 0.70
+    assert settings.entity_method == "name_birth_year_v1"

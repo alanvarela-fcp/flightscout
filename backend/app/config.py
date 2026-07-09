@@ -29,6 +29,14 @@ class Settings(BaseSettings):
     fbref_base_url: str = "https://fbref.com"
     chrome_headless: bool = True
     chrome_binary_path: str | None = None
+    entity_auto_threshold: float = 0.90
+    entity_review_threshold: float = 0.70
+    entity_ambiguity_margin: float = 0.05
+    entity_method: str = "name_birth_year_v1"
+    reports_dir: Path = REPO_ROOT / "data" / "reports"
+    default_season_start: int = 2017
+    default_season_end: int = 2025
+    refresh_cache_max_age_seconds: float = 0.0
 
     @field_validator("gemini_api_key", mode="before")
     @classmethod
