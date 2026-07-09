@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -41,6 +41,7 @@ class IngestProgress(Base):
 
 class EntityMatch(Base):
     __tablename__ = "entity_matches"
+    __table_args__ = (UniqueConstraint("fbref_id", name="uq_entity_match_fbref"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     fbref_id: Mapped[str] = mapped_column(String, index=True)
