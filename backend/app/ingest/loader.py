@@ -11,14 +11,18 @@ from datetime import date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ingest.entity_resolution import FbrefIdentity, PlayerMatch, TmIdentity
 from app.ingest.fbref import FbrefPlayerSeason
 from app.ingest.leagues import League as LeagueDC
 from app.ingest.normalize import season_label
 from app.ingest.tm_json import TmTransfer, TmValuation
 from app.models.facts import MarketValuation, PlayerSeasonStats, Transfer
+from app.models.ingest import EntityMatch
 from app.models.reference import Club, League, Player
 
 logger = logging.getLogger(__name__)
+
+_MANUAL_STATUSES = frozenset({"confirmed", "rejected"})
 
 
 def upsert_league(session: Session, lg: LeagueDC) -> League:
@@ -213,3 +217,42 @@ def replace_transfers(
                 snapshot_id=snapshot_id,
             )
         )
+
+
+def persist_matches(
+    session: Session,
+    matches: list[PlayerMatch],
+    *,
+    fbref_by_id: dict[str, FbrefIdentity],
+    tm_by_id: dict[int, TmIdentity],
+    method: str,
+    league_code: str,
+    season_start_year: int,
+) -> None:
+    for m in matches:
+        row = session.execute(
+            select(EntityMatch).where(EntityMatch.fbref_id == m.fbref_id)
+        ).scalar_one_or_none()
+        if row is not None and row.status in _MANUAL_STATUSES:
+            continue  # manual review decisions win over re-resolution
+        f = fbref_by_id.get(m.fbref_id)
+        t = tm_by_id.get(m.tm_player_id) if m.tm_player_id is not None else None
+        payload = {
+            "fbref_name": f.raw_name if f else None,
+            "fbref_normalized": f.normalized_name if f else None,
+            "fbref_birth_year": f.birth_year if f else None,
+            "tm_name": t.raw_name if t else None,
+            "tm_normalized": list(t.normalized_names) if t else None,
+            "tm_birth_year": t.birth_year if t else None,
+            "score": m.confidence,
+            "league": league_code,
+            "season": season_start_year,
+        }
+        if row is None:
+            row = EntityMatch(fbref_id=m.fbref_id)
+            session.add(row)
+        row.tm_player_id = m.tm_player_id
+        row.confidence = m.confidence
+        row.method = method
+        row.status = m.status
+        row.candidate_payload = payload
