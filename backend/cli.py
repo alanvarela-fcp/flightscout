@@ -56,7 +56,7 @@ def _build_adapters(
     from app.ingest.browser import BrowserFetcher, SeleniumBrowser
     from app.ingest.cache import RawCache
     from app.ingest.fbref import FbrefAdapter
-    from app.ingest.fetchers import RequestsFetcher
+    from app.ingest.fetchers import CurlCffiFetcher
     from app.ingest.transfermarkt import TmAdapter
 
     cache = RawCache(settings.cache_dir)
@@ -67,10 +67,10 @@ def _build_adapters(
         cache, "fbref", settings.fbref_request_delay_seconds, page_fetch=browser.get_html,
         cache_max_age_seconds=cache_max_age_seconds,
     )
-    tm_fetcher = RequestsFetcher(
-        cache, "transfermarkt", settings.scraper_user_agent,
+    tm_fetcher = CurlCffiFetcher(
+        cache, "transfermarkt",
         settings.request_min_delay_seconds, settings.request_max_delay_seconds,
-        cache_max_age_seconds=cache_max_age_seconds,
+        impersonate=settings.tm_impersonate, cache_max_age_seconds=cache_max_age_seconds,
     )
     return FbrefAdapter(fbref_fetcher), TmAdapter(tm_fetcher), browser
 

@@ -174,6 +174,18 @@ def test_transport_error_is_retried_then_succeeds(tmp_path) -> None:
     assert attempts["n"] == 2
 
 
+def test_transport_error_every_attempt_surfaces_underlying_error_in_message(tmp_path) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("[WinError 10054] connection reset")
+
+    f = _fetcher(tmp_path, handler, [])
+    with pytest.raises(RuntimeError) as exc_info:
+        f.fetch("https://tm/x")
+    message = str(exc_info.value)
+    assert "[WinError 10054] connection reset" in message  # real error, not just "None"
+    assert "ConnectError" in message
+
+
 def test_stale_cache_entry_is_refetched(tmp_path) -> None:
     from app.ingest.cache import RawCache
     from app.ingest.fetchers import RequestsFetcher

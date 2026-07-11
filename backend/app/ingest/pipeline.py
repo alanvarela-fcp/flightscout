@@ -100,7 +100,12 @@ def process_unit(
     squad_by_id: dict[int, TmSquadPlayer] = {}
     for club in tm.clubs(league, season_start_year):
         upsert_club(session, club.tm_club_id, club.name, league.country, now)
-        for sp in tm.squad(club.tm_club_id, season_start_year):
+        try:
+            squad = tm.squad(club.tm_club_id, season_start_year)
+        except Exception:  # per-club isolation: one club's failure must not abort the unit
+            logger.exception("TM squad fetch failed for tm_club_id=%s", club.tm_club_id)
+            continue
+        for sp in squad:
             squad_by_id.setdefault(sp.tm_player_id, sp)
     tm_idents: dict[int, TmIdentity] = {
         tid: tm_identity(sp) for tid, sp in squad_by_id.items()

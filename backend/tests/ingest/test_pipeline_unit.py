@@ -58,6 +58,54 @@ class FakeTm:
         return []
 
 
+class FakeTmClubFails:
+    """clubs() returns two clubs; squad() raises for one but succeeds for the other.
+    process_unit must isolate the failing club, not abort the whole unit."""
+
+    def clubs(self, league, season):
+        return [
+            TmClubRef(tm_club_id=294, name="Benfica"),
+            TmClubRef(tm_club_id=999, name="Broken FC"),
+        ]
+
+    def squad(self, tm_club_id, season):
+        if tm_club_id == 999:
+            raise RuntimeError("TM squad fetch boom (simulated transient failure)")
+        return [TmSquadPlayer(tm_player_id=55, name="João Neves",
+                              date_of_birth=date(2004, 9, 27), nationalities=["Portugal"])]
+
+    def profile(self, tm_player_id):
+        return TmPlayerProfile(tm_player_id=55, name="João Neves", full_name="João Maria Neves",
+                               date_of_birth=date(2004, 9, 27), foot="right", height_cm=174)
+
+    def valuations(self, tm_player_id):
+        return [TmValuation(valuation_date=date(2023, 1, 1), value_eur=20_000_000,
+                            club_name="Benfica")]
+
+    def transfers(self, tm_player_id):
+        return []
+
+
+def test_process_unit_isolates_a_single_club_squad_failure(
+    session: Session, tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "reports_dir", tmp_path)
+    now = datetime.now(UTC)
+
+    # Must not raise: the broken club is skipped, not fatal to the whole league-season unit.
+    result = process_unit(
+        session, get_league("POR-Primeira Liga"), 2022,
+        fbref=FakeFbref(), tm=FakeTmClubFails(), snapshot_id=1, settings=settings,
+        with_transfers=False, now=now,
+    )
+    session.commit()
+
+    # The good club's squad still fed entity resolution -> f_match still auto-matched + loaded.
+    assert result.auto == 1
+    players = {p.fbref_id: p for p in session.execute(select(Player)).scalars()}
+    assert players["f_match"].tm_player_id == 55
+
+
 def test_process_unit_loads_matched_and_unmatched(
     session: Session, tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

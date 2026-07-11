@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     )
     request_min_delay_seconds: float = 3.0
     request_max_delay_seconds: float = 6.0
+    tm_impersonate: str = "chrome"
     fbref_request_delay_seconds: float = 7.0
     fbref_base_url: str = "https://fbref.com"
     chrome_headless: bool = True
