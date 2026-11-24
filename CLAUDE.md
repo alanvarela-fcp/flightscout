@@ -89,5 +89,6 @@ The machine is built. Running it is gated by human-in-the-loop stages. CLI: `mak
 ### Pending / known limitations
 - No private GitHub remote yet (needs `gh` install + auth) — the only unmet Phase 0 item.
 - Frontend not scaffolded (Phase 5). DB-dependent checks (migration apply) are manual, not pytest.
+- **Finance prototype (2026-11-23):** low-fi, static, clickable prototype of a *Finanças* area (FC Porto SAD earnings + cash bridges with source panels) lives in `frontend/prototypes/finance/` (sample data only; design note in `docs/superpowers/specs/2026-11-23-finance-prototype-design.md`). Not part of the v1 roadmap; Phase 5 may inherit its tokens/nav and data contract.
 
 > Keep this section updated at every phase boundary.
