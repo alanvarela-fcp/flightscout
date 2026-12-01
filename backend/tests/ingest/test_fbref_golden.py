@@ -1,8 +1,8 @@
 """Golden tests against real recorded FBref pages (Primeira Liga 2022-23).
 
 These convert the recon's MEDIUM-confidence assumptions into verified facts. The fixtures
-are recorded by scripts/record_fbref_fixtures.py (needs Chrome + network) and committed;
-when absent, these tests skip so the suite stays green without them.
+are recorded by scripts/record_fbref_fixtures.py (needs Chrome + network) and kept local
+(git-ignored: third-party data); when absent, these tests skip so the suite stays green.
 
 Verified live findings (2026-07-06):
 - The player cell is a <td data-stat="player" data-append-csv=...>; the row <th> is "ranker".

@@ -20,8 +20,8 @@ services:
     image: dpage/pgadmin4:latest
     profiles: ["admin"]
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@flightscout.local
-      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@flightscout.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin}
     ports:
       - "5050:80"
     depends_on:

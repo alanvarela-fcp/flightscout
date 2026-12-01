@@ -8,6 +8,8 @@ htmlcov/
 
 # Environment
 .env
+.env.*
+!.env.example
 
 # Node (Phase 5)
 node_modules/
@@ -17,6 +19,22 @@ dist/
 /data/
 # seleniumbase run artifact (created transiently by browser fetches)
 downloaded_files/
+# Recorded FBref / Transfermarkt pages: third-party data, never committed.
+# Regenerate locally with backend/scripts/record_*_fixtures.py
+backend/tests/fixtures/*/real/
+# Local databases and data dumps
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.sql.gz
+*.parquet
+
+# Caches / coverage
+.mypy_cache/
+.coverage
+*.egg-info/
+.ipynb_checkpoints/
 
 # OS / editor
 .DS_Store

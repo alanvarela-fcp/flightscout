@@ -38,6 +38,42 @@ Full specification: [docs/BRIEF.md](docs/BRIEF.md) · Working rules: [CLAUDE.md]
 
 Optional pgAdmin: `docker compose --profile admin up -d` → http://localhost:5050.
 
+## Usage example
+
+With the database up and migrated, ingest one league slice and read the coverage report:
+
+```bash
+make ingest SLICE=stage-a          # Primeira Liga, 2022-23 + 2023-24
+# equivalent, with explicit scope:
+cd backend && uv run python cli.py ingest --leagues "POR-Primeira Liga" --seasons 2022-2023
+```
+
+The run prints a per-league coverage table and writes `data/reports/coverage-<snapshot>.json`
+plus a review queue (`data/reports/review-queue-*.csv`) of player matches that need a human
+decision. Resume an interrupted run with `uv run python cli.py ingest --resume <snapshot_id>`.
+Ingestion needs Chrome installed (FBref is fetched through a real browser). `score` and
+`backtest` are CLI stubs until Phases 2 and 3.
+
+## Data
+
+This repository contains **code only**. No FBref or Transfermarkt data is distributed:
+scraped pages, the response cache and generated reports live in `data/` and in
+`backend/tests/fixtures/*/real/`, both git-ignored.
+
+To obtain the data yourself:
+
+- **Database contents:** run `make ingest` (see above). Requests are rate-limited
+  (3-7 s apart) and every raw response is cached under `data/cache/`, so re-runs do not
+  hit the sites again.
+- **Golden-test fixtures (optional):** from `backend/`, run
+  `uv run python -m scripts.record_fbref_fixtures` (needs Chrome) and
+  `uv run python -m scripts.record_tm_fixtures`. Without them the golden tests skip and
+  the rest of the suite still passes.
+
+The data belongs to its respective sources. Check the terms of use of FBref
+(Sports Reference) and Transfermarkt before scraping, keep it to personal,
+non-commercial use, and do not republish what you collect.
+
 ## Structure
 
     backend/   Python 3.11 · FastAPI · SQLAlchemy + Alembic · Typer CLI · pytest
@@ -49,9 +85,13 @@ Optional pgAdmin: `docker compose --profile admin up -d` → http://localhost:50
 | Phase | Deliverable | Status |
 |---|---|---|
 | 0 | Skeleton: repo, Docker Postgres, Alembic, Makefile, README | done |
-| 1 | Ingestion: FBref + Transfermarkt, entity resolution, snapshots | next |
+| 1 | Ingestion: FBref + Transfermarkt, entity resolution, snapshots | pipeline built; staged rollout pending |
 | 2 | Scoring engine (as-of-date, anti-leakage proven by tests) | |
 | 3 | Backtest: matched baseline + naive strategies | |
 | 4 | REST API | |
 | 5 | Frontend (pt-PT) | |
 | 6 | LLM summaries + polish | |
+
+## License
+
+[MIT](LICENSE) - applies to the source code in this repository, not to any third-party data.

@@ -18,7 +18,7 @@ The backtest is worthless if future data leaks into past decisions. Non-negotiab
 - Sources: FBref (prefer the `soccerdata` library) and Transfermarkt (custom or open-source scraper). Scraping only — no paid APIs, no paid proxies.
 - Politeness: minimum 3–6 s between requests; clear User-Agent; raw responses cached to disk so a full re-run never re-hits the sites; resume-on-failure.
 - All scraping isolated behind adapters (`backend/app/ingest/`) — these sites break often; fixes must stay localized.
-- Parsers tested against saved HTML fixtures in `backend/tests/fixtures/` (site changes are caught by re-recording fixtures, not in production runs).
+- Parsers tested against saved HTML fixtures in `backend/tests/fixtures/` (site changes are caught by re-recording fixtures, not in production runs). Recorded real pages (`fixtures/*/real/`) are third-party data: git-ignored, never committed; golden tests skip without them.
 
 ## Stack
 
